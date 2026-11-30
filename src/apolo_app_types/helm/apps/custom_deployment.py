@@ -15,6 +15,12 @@ from apolo_app_types.helm.utils.pods import get_custom_deployment_health_check_v
 from apolo_app_types.protocols.custom_deployment import CustomDeploymentInputs
 
 
+def _init_container_env(name: str, value: t.Any) -> dict[str, t.Any]:
+    if isinstance(value, dict):
+        return {"name": name, **value}
+    return {"name": name, "value": value}
+
+
 class CustomDeploymentChartValueProcessor(
     BaseChartValueProcessor[CustomDeploymentInputs]
 ):
@@ -61,11 +67,12 @@ class CustomDeploymentChartValueProcessor(
         Generate extra Helm values for Custom Deployment.
         """
         app_type = kwargs.get("app_type", AppType.CustomDeployment)
+        service_enabled = input_.networking.service_enabled
         extra_values = await gen_extra_values(
             apolo_client=self.client,
             preset_type=input_.preset,
             namespace=namespace,
-            ingress_http=input_.networking.ingress_http,
+            ingress_http=input_.networking.ingress_http if service_enabled else None,
             ingress_grpc=None,
             port_configurations=input_.networking.ports,
             app_id=app_id,
@@ -107,19 +114,18 @@ class CustomDeploymentChartValueProcessor(
                     "command": init_container.command,
                     "args": init_container.args,
                     "env": [
-                        {
-                            "name": env.name,
-                            "value": env.deserialize_value(app_secrets_name),
-                        }
+                        _init_container_env(
+                            env.name, env.deserialize_value(app_secrets_name)
+                        )
                         for env in init_container.env
                     ],
                     "imagePullPolicy": init_container.image.pull_policy.value,
                 }
                 for index, init_container in enumerate(init_containers, start=1)
             ]
-        if input_.networking and input_.networking.service_enabled:
+        if input_.networking:
             values["service"] = {
-                "enabled": True,
+                "enabled": service_enabled,
                 "ports": [
                     {
                         "name": _.name,

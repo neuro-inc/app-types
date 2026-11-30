@@ -4,6 +4,7 @@ import pytest
 from apolo_app_types_fixtures.constants import APP_ID, APP_SECRETS_NAME
 
 from apolo_app_types import (
+    ApoloSecret,
     Container,
     ContainerImage,
     Env,
@@ -689,3 +690,63 @@ async def test_custom_deployment_values_app_id(
     }
 
     assert helm_params["apolo_app_id"] == APP_ID
+
+
+async def test_custom_deployment_init_container_env_from_secret(setup_clients):
+    helm_args, helm_params = await app_type_to_vals(
+        input_=CustomDeploymentInputs(
+            preset=Preset(name="cpu-small"),
+            image=ContainerImage(repository="myrepo/custom-deployment", tag="v1.2.3"),
+            init_container=[
+                InitContainer(
+                    image=ContainerImage(repository="busybox", tag="1.36"),
+                    env=[
+                        Env(name="TOKEN", value=ApoloSecret(key="token")),
+                        Env(name="MODE", value="init"),
+                    ],
+                )
+            ],
+        ),
+        apolo_client=setup_clients,
+        app_type=AppType.CustomDeployment,
+        app_name="custom-app",
+        namespace="default-namespace",
+        app_secrets_name=APP_SECRETS_NAME,
+        app_id=APP_ID,
+    )
+
+    assert helm_params["initContainers"][0]["env"] == [
+        {
+            "name": "TOKEN",
+            "valueFrom": {"secretKeyRef": {"name": APP_SECRETS_NAME, "key": "token"}},
+        },
+        {"name": "MODE", "value": "init"},
+    ]
+
+
+async def test_custom_deployment_disabled_service_keeps_ports_and_drops_ingress(
+    setup_clients,
+):
+    helm_args, helm_params = await app_type_to_vals(
+        input_=CustomDeploymentInputs(
+            preset=Preset(name="cpu-small"),
+            image=ContainerImage(repository="myrepo/custom-deployment", tag="v1.2.3"),
+            networking=NetworkingConfig(
+                service_enabled=False,
+                ports=[Port(name="web", port=3000)],
+                ingress_http=IngressHttp(),
+            ),
+        ),
+        apolo_client=setup_clients,
+        app_type=AppType.CustomDeployment,
+        app_name="custom-app",
+        namespace="default-namespace",
+        app_secrets_name=APP_SECRETS_NAME,
+        app_id=APP_ID,
+    )
+
+    assert helm_params["service"] == {
+        "enabled": False,
+        "ports": [{"name": "web", "containerPort": 3000}],
+    }
+    assert "ingress" not in helm_params
