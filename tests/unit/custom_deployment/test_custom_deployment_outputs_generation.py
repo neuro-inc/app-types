@@ -40,3 +40,29 @@ async def test_custom_deployment_outputs_generation_with_ingress(
         == "custom-deployment.default.svc.cluster.local"
     )
     assert res["app_url"]["internal_url"]["port"] == 80
+
+
+@pytest.mark.asyncio
+async def test_custom_deployment_outputs_without_service(
+    setup_clients, mock_kubernetes_client, monkeypatch, app_instance_id: str
+):
+    async def mock_get_services(*args, **kwargs):
+        return []
+
+    async def fail_get_service_host_port(*args, **kwargs):
+        msg = "the service lookup must not run"
+        raise AssertionError(msg)
+
+    monkeypatch.setattr(
+        "apolo_app_types.outputs.custom_deployment.get_services", mock_get_services
+    )
+    monkeypatch.setattr(
+        "apolo_app_types.outputs.common.get_service_host_port",
+        fail_get_service_host_port,
+    )
+
+    res = await get_custom_deployment_outputs(
+        helm_values={"service": {"enabled": False}}, app_instance_id=app_instance_id
+    )
+
+    assert res["app_url"] is None

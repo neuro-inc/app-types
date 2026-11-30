@@ -1,4 +1,4 @@
-from pydantic import ConfigDict, Field
+from pydantic import ConfigDict, Field, model_validator
 
 from apolo_app_types.protocols.common.abc_ import AbstractAppFieldType
 from apolo_app_types.protocols.common.schema_extra import (
@@ -33,6 +33,14 @@ class AutoscalingHPA(AutoscalingBase):
             description="Autoscaling configuration for Horizontal Pod Autoscaler.",
         ).as_json_schema_extra(),
     )
+    min_replicas: int = Field(
+        default=1,
+        ge=1,
+        json_schema_extra=SchemaExtraMetadata(
+            title="Minimum Replicas",
+            description="Set the minimum number of replicas for your deployment.",
+        ).as_json_schema_extra(),
+    )
     target_cpu_utilization_percentage: int = Field(
         default=80,
         gt=0,
@@ -51,6 +59,16 @@ class AutoscalingHPA(AutoscalingBase):
             description="Choose target memory utilization percentage for autoscaling.",
         ).as_json_schema_extra(),
     )
+
+    @model_validator(mode="after")
+    def check_replica_range(self) -> "AutoscalingHPA":
+        if self.min_replicas > self.max_replicas:
+            msg = (
+                f"Minimum replicas ({self.min_replicas}) must not be greater than "
+                f"maximum replicas ({self.max_replicas})"
+            )
+            raise ValueError(msg)
+        return self
 
 
 class RequestRateConfig(AbstractAppFieldType):
