@@ -724,7 +724,7 @@ async def test_custom_deployment_init_container_env_from_secret(setup_clients):
     ]
 
 
-async def test_custom_deployment_disabled_service_keeps_ports_and_drops_ingress(
+async def test_custom_deployment_service_toggle_off_keeps_service_and_drops_ingress(
     setup_clients,
 ):
     helm_args, helm_params = await app_type_to_vals(
@@ -746,7 +746,7 @@ async def test_custom_deployment_disabled_service_keeps_ports_and_drops_ingress(
     )
 
     assert helm_params["service"] == {
-        "enabled": False,
+        "enabled": True,
         "ports": [{"name": "web", "containerPort": 3000}],
     }
     assert "ingress" not in helm_params

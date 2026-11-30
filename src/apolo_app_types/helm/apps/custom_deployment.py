@@ -125,7 +125,7 @@ class CustomDeploymentChartValueProcessor(
             ]
         if input_.networking:
             values["service"] = {
-                "enabled": service_enabled,
+                "enabled": True,
                 "ports": [
                     {
                         "name": _.name,
