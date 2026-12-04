@@ -34,9 +34,8 @@ class NetworkingConfig(BaseModel):
     service_enabled: bool = Field(
         default=True,
         json_schema_extra=SchemaExtraMetadata(
-            title="Service Enabled",
-            description="Enable or disable the internal "
-            "network service for the deployment.",
+            title="HTTP Ingress Enabled",
+            description="Expose the service through the HTTP ingress.",
         ).as_json_schema_extra(),
     )
 
